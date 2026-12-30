@@ -82,7 +82,12 @@ COPY keycloak-atomic-auth-flows.jar /opt/keycloak/providers/keycloak-atomic-auth
 # ("find: unrecognized: -printf"), which fails the deployment outright before the
 # agent ever starts (experiment_fidelity/skill_deployment_missing). findutils
 # replaces it with the real GNU find.
-RUN apk update && apk add --no-cache python3 py3-pip curl jq bash util-linux-bins findutils
+# --upgrade and libexpat1 matter: the base image is pinned by digest, python3 comes from
+# Wolfi's ROLLING repo, and plain `apk add` never upgrades a package the base already has.
+# The base's older libexpat1 then breaks the newer python3's pyexpat, and pip dies with
+#   ImportError: pyexpat...so: undefined symbol: XML_GetCurrentByteIndex64   (exit code 2)
+# Naming libexpat1 with --upgrade pulls the version the current python3 was built against.
+RUN apk update && apk add --no-cache --upgrade python3 py3-pip curl jq bash util-linux-bins findutils libexpat1
 
 # pytest is baked in because the sandbox runs with no network at verify time.
 # aiosmtpd backs the local outgoing-mail capture server (same as the plain

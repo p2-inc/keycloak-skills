@@ -71,7 +71,12 @@ COPY keycloak-atomic-auth-flows.jar /opt/keycloak/providers/keycloak-atomic-auth
 # environment - dropping ANTHROPIC_API_KEY and the provider base URL before the agent
 # starts, which surfaces only as an opaque "ACP error -32000: Authentication required".
 # util-linux-bins replaces that symlink with the real setpriv, which preserves the env.
-RUN apk update && apk add --no-cache python3 py3-pip curl jq bash util-linux-bins
+# --upgrade and libexpat1 matter: the base image is pinned by digest, python3 comes from
+# Wolfi's ROLLING repo, and plain `apk add` never upgrades a package the base already has.
+# The base's older libexpat1 then breaks the newer python3's pyexpat, and pip dies with
+#   ImportError: pyexpat...so: undefined symbol: XML_GetCurrentByteIndex64   (exit code 2)
+# Naming libexpat1 with --upgrade pulls the version the current python3 was built against.
+RUN apk update && apk add --no-cache --upgrade python3 py3-pip curl jq bash util-linux-bins libexpat1
 
 # pytest is baked in because the sandbox runs with no network at verify time.
 RUN pip install --break-system-packages --no-cache-dir \
