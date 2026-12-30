@@ -66,7 +66,7 @@ This is the single most misunderstood part of the feature:
 > then only to choose among them. An organization that does not hold the domain routes nobody,
 > whatever the link carried. Verification does not matter either, unless the discovery
 > execution's own config sets `requireVerifiedDomain` to `true`. It defaults to `false`, and the
-> bundled assets leave it off.
+> bundled assets leave it off. Read Stage 4 before accepting that default.
 
 Measured on Phase Two's Keycloak 26.8.2 image (keycloak-orgs 0.199), all with unverified
 domains:
@@ -200,18 +200,34 @@ will never find the IdP for that domain no matter how correct everything else is
   (`_providerConfig.orgs.config.sharedIdps`), **other IdPs owned by that org are unlinked** —
   one active IdP per org is the default.
 
-## Stage 4 — Domain verification (optional; routing ignores it by default)
+## Stage 4 — Decide whether domains must be verified
 
-Verification matters only where a `requireVerifiedDomain` option is switched on. That option
-exists on the discovery execution's config (off by default, and off in the bundled assets) and
-on the `ext-auth-org-id-verifier` authenticator. Skip this stage unless you turn one on.
+By default discovery routes an organization's domains whether or not anyone has proved they own
+them. That is acceptable only while your own realm administrators are the only people who can
+edit organizations.
 
-It is a **DNS TXT challenge**, not a boolean you can set:
+**If customers manage their own organizations in this realm** (anyone outside your team holds an
+organization's `manage-organization` role), **require verified domains.** Then an organization
+receives logins only for domains it has proved it owns. Ask the developer which case applies; do
+not assume. To turn it on, set `requireVerifiedDomain` on the discovery execution:
+
+- **Before importing the flow:** add it to the asset's `home-idp-discovery` config:
+  `{"forwardToLinkedIdp": "true", "requireVerifiedDomain": "true"}`.
+- **On a flow that already exists:** `GET /admin/realms/{realm}/authentication/config/{config-id}`,
+  add the key to `config`, and `PUT` it back. The id is the execution's `authenticationConfig` in
+  `GET .../flows/{alias}/executions`.
+
+**Verify the domain before you turn it on.** With it on, a first-time user at an unverified domain
+is no longer routed. Users already linked to the provider still are, because the assets set
+`forwardToLinkedIdp`. The `ext-auth-org-id-verifier` authenticator has a separate option of the
+same name.
+
+Verification is a **DNS TXT challenge**, not a boolean you can set:
 
 ```bash
-# Read the challenge - recordKey / recordValue must be published as a TXT record.
+# Read the challenge. Publish record_value as a TXT record at <record_key>.<domain_name>.
 curl -s "$BASE/realms/$REALM/orgs/<org-id>/domains" -H "$H" \
-  | jq -r '.[] | "\(.domainName) \(.recordKey) \(.recordValue) verified=\(.verified)"'
+  | jq -r '.[] | "\(.domain_name) \(.record_key) \(.record_value) verified=\(.verified)"'
 
 # After the TXT record is live, ask the server to check it. 202 = accepted.
 curl -s -X POST "$BASE/realms/$REALM/orgs/<org-id>/domains/<domain>/verify" -H "$H"
@@ -386,10 +402,10 @@ in at all" is a different, related mechanism — see the `admin:org-restrict-log
 | Org created `201` but domains are nonsense strings | `domains` was sent as objects; it is an array of plain strings |
 | Matched domain still shows the password form | No `ext-auth-home-idp-discovery` execution in the flow in effect: the stock `browser` flow has none. Read back the realm's `browserFlow` (or the client's `authenticationFlowBindingOverrides`), then `GET .../flows/{alias}/executions`, before believing the console |
 | Users with a live session get re-prompted for login | `auth-cookie` is not first in the top-level flow |
-| A domain never routes although the IdP is linked | The organization does not hold that domain. The link's `domains` alone do not route. Add the domain to the org: `GET /realms/{realm}/orgs/{org-id}`, add it to `domains`, `PUT` the org back |
+| A domain never routes although the IdP is linked | The organization does not hold that domain. The link's `domains` alone do not route. Add the domain to the org: `GET /realms/{realm}/orgs/{org-id}`, add it to `domains`, `PUT` the org back. If the org does hold it, check whether `requireVerifiedDomain` is on and the domain is still unverified (Stage 4) |
 | `404` "No IdP found with alias" on link | The IdP alias doesn't exist yet — create it first (Stage 1) |
 | `400` "Cannot link disabled IdP" | The IdP has `enabled: false` |
 | Linking a second IdP silently disables the first | Default one-IdP-per-org; enable `_providerConfig.orgs.config.sharedIdps` / `multipleIdps` |
-| Domain never verifies | The TXT record isn't published, or not at the `recordKey` the API reports |
+| Domain never verifies | The TXT record isn't published, or not at `<record_key>.<domain_name>` as the API reports them |
 | `400` "Cookie not found" while scripting | `Secure` cookies not sent over http by the client |
 | `invalid_redirect_uri` at the customer's provider | They whitelisted a different alias than the one created |

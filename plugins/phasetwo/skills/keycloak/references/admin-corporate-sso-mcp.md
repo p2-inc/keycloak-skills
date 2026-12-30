@@ -87,7 +87,8 @@ Two corollaries that save a long debugging session:
 
 - **Domain verification is irrelevant to routing** unless the discovery execution's config sets
   `requireVerifiedDomain` to `true`. It defaults to `false`, and the bundled assets leave it
-  off. An unverified domain routes perfectly well.
+  off, so an unverified domain routes. Read "Decide whether domains must be verified" below
+  before accepting that default.
 - **The link's `domains` do not route anything on their own.** `linkIdentityProviderToOrganization`
   writes them to the IdP as `home.idp.discovery.domains`. Discovery reads that only when the realm
   allows several IdPs per organization (`_providerConfig.orgs.config.multipleIdps`), and then only
@@ -131,8 +132,27 @@ to a value derived from the domain and the organization's ID, and only flips `ve
 once that DNS record is found. **This is a Phase Two-managed process, not something this skill (or
 any MCP tool) triggers.** Use `listDeploymentOrganizationDomains` to check a domain's current status and get
 the `recordKey`/`recordValue` it needs, then direct the customer to Phase Two's own process for
-getting it verified. Don't look for, or improvise, a way to verify it yourself. Verification is
-not a prerequisite for this intent: an unverified domain routes with the bundled flows.
+getting it verified. Don't look for, or improvise, a way to verify it yourself.
+
+### Decide whether domains must be verified
+
+By default discovery routes an organization's domains whether or not anyone has proved they own
+them. That is acceptable only while your own realm administrators are the only people who can
+edit organizations.
+
+**If customers manage their own organizations in this realm** (anyone outside your team holds an
+organization's `manage-organization` role), **require verified domains.** Then an organization
+receives logins only for domains it has proved it owns. Ask the developer which case applies; do
+not assume. To turn it on, set `requireVerifiedDomain` on the discovery execution:
+
+- **Before importing the flow:** add it to the asset's `home-idp-discovery` config:
+  `{"forwardToLinkedIdp": "true", "requireVerifiedDomain": "true"}`.
+- **On a flow that already exists:** `setExecutionAuthenticatorConfig` on
+  `ext-auth-home-idp-discovery` with `{"requireVerifiedDomain": "true"}`. It keeps the other keys.
+
+**Get the domain verified before you turn it on.** With it on, a first-time user at an unverified
+domain is no longer routed. Users already linked to the provider still are, because the assets
+set `forwardToLinkedIdp`.
 
 ## Which flow to bind
 
@@ -287,7 +307,7 @@ intent matches").
 | Symptom | Cause |
 |---|---|
 | Matched domain still shows the password form | No `ext-auth-home-idp-discovery` execution in the flow in effect: the stock `browser` flow has none. Check `getAuthenticationBindings`, then the bound flow's executions with `listFlowExecutions` |
-| A domain never routes although the IdP is linked | The organization does not hold that domain; the link's `domains` alone do not route. `createDeploymentOrganization` sets domains only at creation, and no MCP tool edits them later. Report that gap and stop: the fix is `PUT /realms/{realm}/orgs/{org-id}` with the domain added, which the user runs |
+| A domain never routes although the IdP is linked | The organization does not hold that domain; the link's `domains` alone do not route. `createDeploymentOrganization` sets domains only at creation, and no MCP tool edits them later. Report that gap and stop: the fix is `PUT /realms/{realm}/orgs/{org-id}` with the domain added, which the user runs. If the organization does hold it, check whether `requireVerifiedDomain` is on and `listDeploymentOrganizationDomains` still shows the domain unverified |
 | SSO button shown to everyone, nothing routes | Provider created but not linked to an organization |
 | Everyone gets forwarded to the provider | An identity-provider-redirector execution in the bound flow |
 | A required MCP tool is missing | Report it and stop; do not switch to REST unsolicited |
