@@ -64,12 +64,19 @@ COPY keycloak-atomic-auth-flows.jar /opt/keycloak/providers/keycloak-atomic-auth
 # environment - dropping ANTHROPIC_API_KEY and the provider base URL before the agent
 # starts, which surfaces only as an opaque "ACP error -32000: Authentication required".
 # util-linux-bins replaces that symlink with the real setpriv, which preserves the env.
+#
+# findutils matters for the same class of reason: bench's with-skill deployment step
+# runs `find ... -printf ...` to locate/verify injected skill files. This image's
+# /usr/bin/find is a BusyBox multi-call binary with no -printf support at all
+# ("find: unrecognized: -printf"), which fails the deployment outright before the
+# agent ever starts (experiment_fidelity/skill_deployment_missing). findutils
+# replaces it with GNU find.
 # --upgrade and libexpat1 matter: the base image is pinned by digest, python3 comes from
 # Wolfi's ROLLING repo, and plain `apk add` never upgrades a package the base already has.
 # The base's older libexpat1 then breaks the newer python3's pyexpat, and pip dies with
 #   ImportError: pyexpat...so: undefined symbol: XML_GetCurrentByteIndex64   (exit code 2)
 # Naming libexpat1 with --upgrade pulls the version the current python3 was built against.
-RUN apk update && apk add --no-cache --upgrade python3 py3-pip curl jq bash util-linux-bins libexpat1
+RUN apk update && apk add --no-cache --upgrade python3 py3-pip curl jq bash util-linux-bins findutils libexpat1
 
 # pytest is baked in because the sandbox runs with no network at verify time.
 RUN pip install --break-system-packages --no-cache-dir \
