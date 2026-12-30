@@ -131,7 +131,7 @@ checking for a specific TXT record — something like `_org-domain-ownership.<do
 to a value derived from the domain and the organization's ID, and only flips `verified` to `true`
 once that DNS record is found. **This is a Phase Two-managed process, not something this skill (or
 any MCP tool) triggers.** Use `listDeploymentOrganizationDomains` to check a domain's current status and get
-the `recordKey`/`recordValue` it needs, then direct the customer to Phase Two's own process for
+the `record_key`/`record_value` it needs, then direct the customer to Phase Two's own process for
 getting it verified. Don't look for, or improvise, a way to verify it yourself.
 
 ### Decide whether domains must be verified
