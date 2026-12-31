@@ -169,12 +169,11 @@ Two exceptions, **mcp-only**: `admin:cluster-setup` → `references/cluster-setu
 tooling=rest, say plainly that cluster provisioning is a Phase Two control-plane capability with
 no self-managed equivalent — don't offer a REST workaround; the capability doesn't exist there.
 
-One exception, **rest-only**: `admin:delegated-admin-permissions` →
-`references/admin-delegated-admin-permissions.md`, on both tooling answers. The hosted MCP server
-has no tool for the `admin-permissions` client's policies and permissions (its tools cover seeding
-users/groups/roles — `grantUserRole`, `createGroup`, `addUserToGroup`, `createRealmRole`, and
-similar — but not configuring who may administer whom). On tooling=mcp, say this plainly and use
-Admin REST for the permissions themselves; the seed data can still go through MCP tools.
+One exception, **one file for both toolings**: `admin:delegated-admin-permissions` →
+`references/admin-delegated-admin-permissions.md`. On tooling=mcp, check the tool list for
+`createAdminPermission` up front: if it is there, the whole setup goes through MCP; if not (an older
+server), seed users and groups through MCP and have the permissions set in the admin console. The
+file covers both.
 
 Authoring or editing a flow (any intent whose reference file creates, binds, or reorders
 authentication executions)? Also read

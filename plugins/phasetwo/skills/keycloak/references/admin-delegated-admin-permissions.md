@@ -1,7 +1,16 @@
 <!-- Copyright 2026 Phase Two, Inc. -->
 <!-- SPDX-License-Identifier: CC-BY-SA-4.0 -->
 
-# Delegated administration — fine-grained admin permissions (FGAP) v2, via raw Admin REST
+# Delegated administration — fine-grained admin permissions (FGAP) v2
+
+The patterns, evaluation rules and traps below apply to every tooling. **How** to apply them depends
+on the tooling; settle it once, before starting:
+
+| Situation | Do this |
+|---|---|
+| `mcp`, and `createAdminPermission` is in the tool list | [With the MCP tools](#with-the-mcp-tools). Skip Steps 0, 1 and 4. |
+| `mcp`, Phase Two hosted, no such tool | Create the groups and seed data with the tools that exist, then have the developer finish in the admin console (**Permissions** section: policies, then permissions; **Groups → Role mapping** for the `query-*` role). There is no admin REST credential to fall back on. |
+| `rest` (self-managed) | Steps 0–4. |
 
 ## Ask first: which pattern is wanted?
 
@@ -294,12 +303,44 @@ re-login between a configuration change and a recheck. Check both the expected `
 **and** the `403` rows — a configuration that merely refuses everything passes every negative and
 fails every positive, and is just as wrong as one that grants everything.
 
-## No MCP tool for this
+## With the MCP tools
 
-The hosted MCP server has tools for seeding the users/groups/roles a scenario needs
-(`grantUserRole`, `createGroup`, `addUserToGroup`, `createRealmRole`, `getRealmSettings`, and
-similar), but **no tool configures the `admin-permissions` client's policies or permissions**.
-Use those MCP tools for the seed data if you're on `tooling=mcp`, and fall back to Admin REST (this
-file) for the permissions themselves — don't look for a `createAdminPermission`-shaped tool that
-doesn't exist, and don't substitute a broad admin role to avoid the gap (Trap 9). Whether a Phase
-Two hosted deployment allows `adminPermissionsEnabled` at all is not verified; ask before assuming.
+These need a `keycloak` MCP server recent enough to list `createAdminPermission`. Every call takes
+`deploymentId` and `deploymentRealm`.
+
+| Step | Tool |
+|---|---|
+| Turn FGAP on (Step 1) | `enableAdminPermissions` |
+| See what is already delegated — do this first | `listAdminPermissions`, `listAdminPolicies` |
+| Seed the delegated group | `createGroup`, `addUserToGroup` (`remove=true` takes a member out) |
+| Console access (Step 2) | `grantGroupRole` with `clientId: "realm-management"`, `roleNames: ["query-users"]` |
+| Policies | `createAdminPolicy` — `type` `group`, `user`, `role` or `time`; `ids`, or `notBefore`/`notOnOrAfter`; `negative: true` for negative logic |
+| Permissions | `createAdminPermission` — `resourceType`, `scopes` (names), `policyIds`, `resourceIds` (omit for all) |
+| Change or remove | `updateAdminPermission`, `deleteAdminPermission`, `deleteAdminPolicy`, `revokeGroupRole`, `deleteGroup` |
+
+The helpdesk pattern (§1) in its smallest form, protecting named admins:
+
+1. `createAdminPolicy` `is-helpdesk` (`type: group`, the group's id) and `is-main-admin`
+   (`type: user`, the admin's id).
+2. `createAdminPermission` on `Users`, no `resourceIds`: `view`, `reset-password`, `is-helpdesk`.
+3. `createAdminPermission` on `Users`, `resourceIds` = every admin: `view`, `manage`,
+   `reset-password`, `impersonate`, `map-roles`, `manage-group-membership`, `is-main-admin`.
+
+This form refuses the reset, but protected admins can still appear in the user list; add §1's P2 to
+hide them.
+
+What to know about these tools:
+
+- **Read `warnings`** on every create and update. They look only at direct role holders and group
+  policies, so no warning is not proof of safety.
+- **Negative policies are refused** on a permission allowing `reset-password`, or `manage` on
+  `Users`. §1's P2 (negative, on `Groups`) is still accepted.
+- **`updateAdminPermission` replaces the lists you pass** and keeps the ones you omit. To protect one
+  more admin, pass all existing `resourceIds` plus the new one. It cannot turn a specific-resource
+  permission into an all-resources one; delete and recreate.
+- **Resource ids are UUIDs.** `findUser`, `listGroups` and `listRealmRoles` return them.
+  `listClients` does not, so for §5 use the `id` from `createOidcClient`, or finish in the console
+  for a client that already exists.
+- **`checkAdminPermission`** asks Keycloak about one delegated user and one target without a
+  password. It ignores broad `realm-management` roles, and since `reset-password` falls back to
+  `manage`, check both. It does not replace the verification above for list filtering.
