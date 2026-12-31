@@ -1,8 +1,8 @@
 ---
 schema_version: '1.3'
 # Runs Phase Two's Keycloak image: quay.io/phasetwo/phasetwo-keycloak build
-# 26.8.2.1794965685, pinned by digest in environment/Dockerfile. It bundles
-# keycloak-orgs 0.199 and keycloak-atomic-auth-flows 0.4. Keycloak's native
+# 26.8.3.1797620458, pinned by digest in environment/Dockerfile. It bundles
+# keycloak-orgs 0.210 and keycloak-atomic-auth-flows 0.7. Keycloak's native
 # organizations are switched off (KC_FEATURES_DISABLED=organization), as on
 # every Phase Two deployment. So the task exercises the path the shipped
 # admin:corporate-sso references teach: a keycloak-orgs organization holding the
