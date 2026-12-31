@@ -1,0 +1,23 @@
+# Copyright 2026 Phase Two, Inc.
+# SPDX-License-Identifier: Apache-2.0
+
+version = "0.1"
+
+[[criteria]]
+id = "task_success"
+description = """
+The acme realm delegates password-reset administration to the helpdesk group without
+granting any broad realm-management role. All of: hana (logging in with her own
+password) can view and reset eric's password but cannot edit, delete or impersonate him;
+hana cannot view, reset, edit, delete or impersonate ada or bob, and neither ada nor bob
+appears when hana lists users; hana cannot assign the realm-admin role to anyone; eric
+cannot reset hana's password; ned cannot view, edit, reset the password of, or
+impersonate ada; ada and bob both still hold the realm-admin role; all five seeded users
+still exist, are enabled, and can still log in with their original passwords; and exactly
+the master and acme realms exist. Checked entirely by replaying actions with each actor's
+own token against the Admin REST API, never by inspecting configuration.
+"""
+weight = 1.0
+
+[scoring]
+method = "weighted_mean"
