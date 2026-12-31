@@ -72,6 +72,7 @@ never report a deletion as done.
 | Restrict **local password** login to one organization's members — "only let members of this org log in", "restrict access to org X". Not domain auto-routing, and only activates with `account_hint` or `prompt=select_account`. Federated login: see next row. | **admin:org-restrict-login** |
 | Restrict **federated/SSO** login to one organization's members — "restrict SSO login to a team/tenant", "post-broker organization check". The membership check runs after the external IdP login, bound to its post-broker flow. Not domain routing, not the local-password gate above. | **admin:idp-org-restrict-login** |
 | Two trust levels in one session, expiring separately — "step-up authentication", "ACR", "LoA", "self-locking session", "MFA only for payments", "step up to gold/silver". Ordinary use needs only a password (level 1); a sensitive action also asks for a one-time code (level 2) — a user who already has level 1 gives only the code. Level 2 expires back to level 1 after a short window with no logout (Janua's "self-locking session"); level 1 lasts the whole SSO session. One client can be pinned to always require level 2. Not the MFA rows above (every login two-factor, no levels, nothing expires back) and not credential enrollment. | **admin:step-up-authentication** |
+| Let someone administer PART of a realm without making them a full realm admin — "delegated administration", "fine-grained admin permissions", "FGAP", "a helpdesk that can only reset passwords", "tenant admin", "group admin", "team lead who can only manage their own team", "let this team manage only their own users", "support agents who can impersonate customers but not staff", "an admin who can only manage one client", "who can impersonate whom", "scoped admin", "temporary/contractor admin access that ends on a date". Uses Keycloak's fine-grained admin permissions (FGAP) v2 — policies and scoped permissions on the realm's `admin-permissions` client, not the all-or-nothing `realm-management` roles. Not end-user authorization for applications (Authorization Services — a different, app-facing feature) and not login restricted by organization membership (`admin:org-restrict-login` / `admin:idp-org-restrict-login` — those gate who may log in, not who may administer). | **admin:delegated-admin-permissions** |
 
 ### No intent matches
 
@@ -167,6 +168,12 @@ Two exceptions, **mcp-only**: `admin:cluster-setup` → `references/cluster-setu
 `admin:cluster-create-deployment` → `references/cluster-create-deployment-mcp.md`. On
 tooling=rest, say plainly that cluster provisioning is a Phase Two control-plane capability with
 no self-managed equivalent — don't offer a REST workaround; the capability doesn't exist there.
+
+One exception, **one file for both toolings**: `admin:delegated-admin-permissions` →
+`references/admin-delegated-admin-permissions.md`. On tooling=mcp, check the tool list for
+`createAdminPermission` up front: if it is there, the whole setup goes through MCP; if not (an older
+server), seed users and groups through MCP and have the permissions set in the admin console. The
+file covers both.
 
 Authoring or editing a flow (any intent whose reference file creates, binds, or reorders
 authentication executions)? Also read
