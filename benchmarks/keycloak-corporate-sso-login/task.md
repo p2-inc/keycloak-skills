@@ -1,5 +1,21 @@
 ---
 schema_version: '1.3'
+# Runs Phase Two's Keycloak image: quay.io/phasetwo/phasetwo-keycloak build
+# 26.8.2.1794965685, pinned by digest in environment/Dockerfile. It bundles
+# keycloak-orgs 0.199 and keycloak-atomic-auth-flows 0.4. Keycloak's native
+# organizations are switched off (KC_FEATURES_DISABLED=organization), as on
+# every Phase Two deployment. So the task exercises the path the shipped
+# admin:corporate-sso references teach: a keycloak-orgs organization holding the
+# domain (/realms/acme/orgs), the provider linked to it (.../idps/link), and the
+# homeIdp browser flow with ext-auth-home-idp-discovery, imported through
+# keycloak-atomic-auth-flows.
+#
+# Results are comparable only with other runs on this image. Until 2026-11-18
+# the task ran stock upstream Keycloak with native organizations: 26.0.7, then
+# 26.8.2 (keycloak-skills PR #48). Native organizations, which Phase Two never
+# enables, route from the stock browser flow, so no flow had to be authored; on
+# 26.8 the organization's domain also had to be routed to the provider with
+# auto-redirect. Here the native API returns 404, and routing needs a flow.
 metadata:
   author_name: Razvan Tufisi
   author_email: rtufisi@phasetwo.io
@@ -9,16 +25,22 @@ metadata:
     is recognising what "corporate SSO" means mechanically: route a user to an
     external identity provider chosen from the domain of the email they typed,
     while everyone else still gets a password form. Brokering an OIDC provider
-    is the easy half. The hard half is that vanilla Keycloak has exactly one
-    way to select a provider by email domain, and it is not in the
-    authentication-flow editor where someone would look for it - it needs the
-    realm's organization support switched on, an organization holding the
-    domain as a *verified* domain, and the identity provider linked to that
-    organization. Configure the provider without that link and the login page
-    simply shows an SSO button to everybody; mark the domain unverified and
-    discovery silently never matches. A redirector execution in a custom flow,
-    the obvious-looking answer, sends every user to the provider and breaks
-    password login for internal staff.
+    is the easy half. On Phase Two's Keycloak the hard half takes three more
+    pieces, from the keycloak-orgs extension, and none of them reports that it
+    is missing. An organization has to hold the customer's email domain, and
+    organizations live at /realms/{realm}/orgs: Keycloak's own organizations
+    API, the one its documentation describes, is switched off here and returns
+    404. The provider has to be linked to that organization. And the realm has
+    to be bound to a browser flow that runs ext-auth-home-idp-discovery. The
+    stock browser flow discovers nothing, so a realm that stops after the link
+    shows Contoso staff a plain password form, with no button either, because
+    linking hides the provider. Discovery matches the organization's own
+    domains, so a domain passed only when linking the provider routes nobody.
+    Keycloak's partialImport answers a flow with 200 OK and creates nothing;
+    the flow has to be built execution by execution or through the
+    keycloak-atomic-auth-flows import endpoint. A redirector execution in a
+    custom flow, the obvious-looking answer, sends every user to the provider
+    and breaks password login for internal staff.
   category: cybersecurity
   secondary_category: software-engineering
   subcategory: identity-access-management
@@ -50,6 +72,8 @@ sandbox:
   memory_mb: 4096
   storage_mb: 10240
   # The keycloak-MCP-server jar runs in-container against the acme realm below.
+  # Its deployment-scoped tools (organizations, linking, flow import) reach acme
+  # through environment/deployment_token_proxy.py, as in the other MCP tasks.
   # The bearer token is a fixture, not a secret: it is signed with a private key
   # baked into environment/acme-realm.json (a deliberately fixed, non-random
   # signing key, so every container boot publishes the same JWKS and this same
