@@ -30,24 +30,24 @@ RUN mkdir -p /deployments
 # organizations, which Phase Two never enables; see the comment at the top of
 # task.md.
 #
-# Pinned to one immutable build. Phase Two re-pushes the `26.8.2` tag on every
-# rebuild (three builds in November 2026 alone), and each build also gets a
-# permanent `26.8.2.<build>` tag. This is the build `26.8.2` pointed at on
-# 2026-11-18. It bundles, already in providers/:
-#   - keycloak-orgs 0.199: organizations at /realms/{realm}/orgs, linking an
+# Pinned to one immutable build. Phase Two re-pushes the `26.8.3` tag on every
+# rebuild (three builds in December 2026 alone), and each build also gets a
+# permanent `26.8.3.<build>` tag. This is the build `26.8.3` pointed at on
+# 2026-12-31. It bundles, already in providers/:
+#   - keycloak-orgs 0.210: organizations at /realms/{realm}/orgs, linking an
 #     identity provider to one (POST .../orgs/{id}/idps/link), and the
 #     ext-auth-home-idp-discovery authenticator that routes by email domain.
-#     0.199 also adds a REQUIRED ext-auth-org-domain-fbl-verifier to every
+#     Since 0.199 it also adds a REQUIRED ext-auth-org-domain-fbl-verifier to every
 #     realm's "first broker login" flow (GHSA-gvcc-4vw2-6wvr): an IdP linked to
 #     an organization can create an account only for an email at one of that
 #     organization's domains.
-#   - keycloak-atomic-auth-flows 0.4: POST /admin/realms/{realm}/authentication-flow/import
+#   - keycloak-atomic-auth-flows 0.7: POST /admin/realms/{realm}/authentication-flow/import
 #     authors a flow and binds it in one call. Keycloak's own partialImport
 #     endpoint has no handler for authentication flows and silently ignores them
 #     (200 OK, nothing created), so without this extension a flow has to be built
 #     by the long create-flow / add-execution / set-requirement / attach-config
 #     sequence.
-FROM quay.io/phasetwo/phasetwo-keycloak:26.8.2.1794965685@sha256:cbd2ff4f860ab90fa2ccf6d5fc6dd7fb5496c7c1a0397a7b243e1204b477bc82
+FROM quay.io/phasetwo/phasetwo-keycloak:26.8.3.1797620458@sha256:2c789f0bc9fac1c5bb3f755a9db7020ebb2207925eb1cfdd82a3954c816e7c4e
 USER root
 
 # Wolfi (apk-based) - no python/curl/jq in the base image.
@@ -141,6 +141,18 @@ ENV KC_HTTP_ENABLED=true
 # /admin/realms/{realm}/organizations does not exist and the realm has no
 # organizationsEnabled switch; organizations come only from keycloak-orgs.
 ENV KC_FEATURES_DISABLED=organization
+# Keycloak Workflows (account lifecycle automation), so a task adapted from this
+# environment can test them. Two settings, both inert for a task that defines
+# no workflow:
+# - Delayed steps are only looked at when the step runner ticks, and it ticks
+#   every 12 hours by default. A step with "after: 5s" would never run inside
+#   a benchmark. Two seconds makes delays real.
+# - The image ships its own email template provider and selects none. The
+#   notify-user step then gets a null EmailTemplateProvider, throws, is retried
+#   at every tick and blocks every step after it.
+ENV KC_SPI_EVENTS_LISTENER__WORKFLOW_EVENT_LISTENER__STEP_RUNNER_TASK_INTERVAL=2s
+ENV KC_SPI_EMAIL_TEMPLATE_PROVIDER=freemarker-plus-mustache
+ENV KC_SPI_EMAIL_TEMPLATE_FREEMARKER_PLUS_MUSTACHE_ENABLED=true
 
 # The MCP server, in-container. Bearer tokens the agent presents are validated
 # against Keycloak's real JWKS - see the comment in task.md for why the token
