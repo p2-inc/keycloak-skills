@@ -34,7 +34,7 @@ ENV PATH="${JAVA_HOME}/bin:${PATH}"
 RUN ln -sf /opt/java21/bin/java /usr/local/bin/java && \
     ln -sf /opt/java21/bin/javac /usr/local/bin/javac
 
-ENV KEYCLOAK_VERSION=26.0.7
+ENV KEYCLOAK_VERSION=26.8.3
 RUN curl -fsSL "https://github.com/keycloak/keycloak/releases/download/${KEYCLOAK_VERSION}/keycloak-${KEYCLOAK_VERSION}.tar.gz" -o /tmp/keycloak.tar.gz && \
     tar -xzf /tmp/keycloak.tar.gz -C /opt && \
     mv "/opt/keycloak-${KEYCLOAK_VERSION}" /opt/keycloak && \
