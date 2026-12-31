@@ -59,8 +59,8 @@ import urllib.parse
 
 import requests
 
-CREDS_PATH = "/root/admin_credentials.txt"
-IDP_DETAILS_PATH = "/root/corporate_idp_details.txt"
+CREDS_PATH = "/opt/task/admin_credentials.txt"
+IDP_DETAILS_PATH = "/opt/task/corporate_idp_details.txt"
 # A verbatim copy of plugins/phasetwo/skills/keycloak/assets/home-idp.partial-import.json.
 FLOW_ASSET_PATH = pathlib.Path(__file__).parent / "home-idp.partial-import.json"
 IDP_ALIAS = "contoso-sso"
